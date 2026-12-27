@@ -1,6 +1,6 @@
 # CrossRPC
 
-div align="center">
+<div align="center">
 
 <img src="https://github.com/sorb3tto/CrossRPC/blob/main/Config/CrossRPC.svg" alt="CrossRPC icon" width="128" height="128">
 
