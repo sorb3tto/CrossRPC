@@ -1,0 +1,32 @@
+name: Build DMG
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run tests
+        run: ./Scripts/test.sh
+
+      - name: Build and verify universal DMG
+        run: ./Scripts/dmg.sh
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: CrossRPC-macOS
+          path: build/CrossRPC.dmg
+          if-no-files-found: error
+          compression-level: 0

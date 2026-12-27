@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="tile" x2="0" y2="1">
+      <stop stop-color="#393940"/>
+      <stop offset="1" stop-color="#151519"/>
+    </linearGradient>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#ffac32"/>
+      <stop offset="1" stop-color="#ff8500"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tile)" d="M46 12H82C106 12 116 22 116 46V82C116 106 106 116 82 116H46C22 116 12 106 12 82V46C12 22 22 12 46 12Z"/>
+  <rect x="22" y="43" width="84" height="46" rx="23" fill="#a84900"/>
+  <rect x="22" y="40" width="84" height="46" rx="23" fill="url(#shell)"/>
+  <g fill="#222226">
+    <rect x="41" y="50" width="8" height="26" rx="2"/>
+    <rect x="32" y="59" width="26" height="8" rx="2"/>
+    <circle cx="77" cy="68" r="6"/>
+    <circle cx="90" cy="58" r="6"/>
+    <rect x="60" y="76" width="8" height="3" rx="1.5"/>
+  </g>
+</svg>
