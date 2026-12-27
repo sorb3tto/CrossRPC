@@ -50,9 +50,10 @@ struct Games {
         }
 
         guard !name.isEmpty else { return nil }
-        let override = custom[name.lowercased()]
+        let key = name.lowercased()
+        let override = custom[key]
         guard override != "" else { return nil }
-        let detected = gameName(for: name, path: path)
+        let detected = gameName(for: name, key: key, path: path)
         guard let title = override ?? detected else { return nil }
         let original = detected ?? title
         return DetectedGame(
@@ -60,11 +61,10 @@ struct Games {
             steamID: steam.appIDs[original.lowercased()])
     }
 
-    private func gameName(for name: String, path: String) -> String? {
-        let key = name.lowercased()
-        let executable = key + ".exe"
-        guard catalog?.isLauncher(executable) != true else { return nil }
-        let knownTitle = catalog?.title(for: executable)
+    private func gameName(for name: String, key: String, path: String) -> String? {
+        let match = catalog?.lookup(executable: name + ".exe")
+        guard match?.isLauncher != true else { return nil }
+        let knownTitle = match?.title
         if knownTitle == nil {
             let role = /(?i)(helper|launcher|anticheat|updater|bootstrap|crashreport(client|er)?)(32|64)?$/
             let installer = /(?i)^(setup|install|uninstall|unins[0-9]+|dxsetup|vcredist.*)$/
@@ -78,8 +78,11 @@ struct Games {
         }
         if let title = steam.titles[key] ?? knownTitle { return title }
 
-        let directories = path.lowercased().split(separator: "/").dropLast()
-        guard directories.contains(where: { $0 == "games" || $0.hasSuffix(" games") }) else { return nil }
+        let inGamesFolder = path.split(separator: "/").dropLast().contains { component in
+            let folder = component.lowercased()
+            return folder == "games" || folder.hasSuffix(" games")
+        }
+        guard inGamesFolder else { return nil }
         return name.replacing(/(?i)-win(32|64)-shipping$/, with: "")
             .replacingOccurrences(of: "_", with: " ")
     }
@@ -106,7 +109,7 @@ struct Games {
             guard parts.count == 2, let pid = Int32(parts[0]) else { continue }
             let command = parts[1].trimmingCharacters(in: .whitespaces)
             guard let game = detect(command, custom: custom) else { continue }
-            if command.lowercased().hasSuffix(".exe") && !isCrossOver(pid) { continue }
+            if command.suffix(4).lowercased() == ".exe" && !isCrossOver(pid) { continue }
             return game
         }
         return nil

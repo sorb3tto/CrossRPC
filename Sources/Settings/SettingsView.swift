@@ -97,7 +97,7 @@ struct SettingsView: View {
                 .monospacedDigit()
                 .onChange(of: applicationID) { saveError = nil }
             TextField("Activity details", text: $details, prompt: Text("Optional"))
-                .onChange(of: details) { details = String(details.prefix(128)) }
+                .onChange(of: details) { details = String(details.prefix(Discord.activityTextLimit)) }
             if let url = URL(string: "https://discord.com/developers/applications") {
                 Link("Discord Developer Portal", destination: url)
             }

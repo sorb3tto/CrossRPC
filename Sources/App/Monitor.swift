@@ -13,18 +13,19 @@ actor Monitor {
     private var lastScan = Date.distantPast
     private var currentTitle: String?
     private var startedAt = 0
-    private var nextCatalogRefresh = Date.distantPast
-    private var refreshingCatalog = false
+    private var nextCatalogRefresh: Date? = .distantPast
 
     private func refreshCatalogIfNeeded() {
-        guard !refreshingCatalog, Date() >= nextCatalogRefresh else { return }
-        refreshingCatalog = true
+        guard let due = nextCatalogRefresh, Date() >= due else { return }
+        nextCatalogRefresh = nil
         Task {
-            defer { refreshingCatalog = false }
             if games.catalog == nil, let (cached, date) = IconCatalog.cached() {
                 games.catalog = cached
-                nextCatalogRefresh = date.addingTimeInterval(IconCatalog.lifetime)
-                if nextCatalogRefresh > Date() { return }
+                let expiry = date.addingTimeInterval(IconCatalog.lifetime)
+                if expiry > Date() {
+                    nextCatalogRefresh = expiry
+                    return
+                }
             }
             do {
                 games.catalog = try await IconCatalog.download()
@@ -33,12 +34,6 @@ actor Monitor {
                 nextCatalogRefresh = Date().addingTimeInterval(15 * 60)
             }
         }
-    }
-
-    private func artwork(for game: DetectedGame, preferences: Preferences) -> String? {
-        if let manual = preferences.icon(for: game.executable) { return manual }
-        return games.catalog?.image(for: game) ?? games.steam.image(for: game.originalTitle)
-            ?? games.steam.image(for: game.title)
     }
 
     func tick(_ preferences: Preferences) -> ActivityStatus {
@@ -67,7 +62,12 @@ actor Monitor {
             rpc.clearAndDisconnect()
             return ActivityStatus(title: title, state: preferences.isPaused ? .paused : .disabled)
         }
-        let image = active.flatMap { artwork(for: $0, preferences: preferences) }
+        let image = active.flatMap { game in
+            preferences.icon(for: game.executable)
+                ?? games.catalog?.image(for: game)
+                ?? games.steam.image(for: game.originalTitle)
+                ?? games.steam.image(for: game.title)
+        }
         do {
             try rpc.update(
                 id: preferences.applicationID, game: currentTitle, since: startedAt, image: image,

@@ -1,8 +1,17 @@
 # CrossRPC
 
-Show what you’re playing in CrossOver on your Discord profile. CrossRPC runs in the menu bar on macOS 14 or later.
+div align="center">
 
-## Getting started
+<img src="https://github.com/sorb3tto/CrossRPC/blob/main/Config/CrossRPC.svg" alt="CrossRPC icon" width="128" height="128">
+
+**CrossOver RPC for games**
+
+[![Piattaforma](https://img.shields.io/badge/macOS-14.0%2B-orange?logo=apple)](https://github.com/sorb3tto/CrossRPC)
+[![Categoria](https://img.shields.io/badge/Category-Utility-green)](https://github.com/sorb3tto/CrossRPC)
+
+</div>
+
+## Getting Started
 
 Drag CrossRPC from the DMG into Applications and open it with Discord running.
 
@@ -10,7 +19,7 @@ You’ll need a Discord application ID. Create an app in the [Developer Portal](
 
 The controller turns orange when you’re sharing a game. Click it to pause sharing or open Settings. You can change the “CrossOver” line under **Activity details** or leave it blank.
 
-## If a game doesn’t show up
+## No Games?
 
 CrossRPC looks through the Steam libraries in your bottles, including mapped drives. It also checks executable names against a local copy of Discord’s app catalog.
 

@@ -24,9 +24,15 @@ struct IconCatalog: Sendable {
         let aliases: [String]?
         let executables: [Executable]?
         let thirdPartySkus: [SKU]?
+
+        var iconURL: String? {
+            guard let hash = iconHash, hash.count == 32, hash.allSatisfy(\.isHexDigit) else { return nil }
+            return "https://cdn.discordapp.com/app-icons/\(id)/\(hash).png?size=512"
+        }
     }
 
     private enum Key: Hashable {
+        case executable(String)
         case steam(String)
         case name(String)
         case alias(String)
@@ -38,84 +44,74 @@ struct IconCatalog: Sendable {
         let image: String?
     }
 
-    private var executables: [String: Match] = [:]
-    private var launchers: Set<String> = []
-    private var icons: [Key: String] = [:]
-    private var ambiguous: Set<Key> = []
-
-    private static func iconURL(id: String, hash: String) -> String {
-        "https://cdn.discordapp.com/app-icons/\(id)/\(hash).png?size=512"
-    }
+    private let matches: [Key: Match]
+    private let launchers: Set<String>
 
     init(data: Data) throws {
+        var matches: [Key: Match] = [:]
+        var launchers = Set<String>()
+        var ambiguous = Set<Key>()
+
+        func register(_ key: Key, _ match: Match) {
+            guard !ambiguous.contains(key) else { return }
+            guard let previous = matches.updateValue(match, forKey: key) else { return }
+            let conflict =
+                switch key {
+                case .executable: previous.id != match.id
+                default: previous.image != match.image
+                }
+            guard conflict else { return }
+            matches.removeValue(forKey: key)
+            ambiguous.insert(key)
+        }
+
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        var ambiguousFiles = Set<String>()
         for entry in try decoder.decode([Entry].self, from: data) {
             guard UInt64(entry.id) != nil, !entry.name.isEmpty else { continue }
-            let image = entry.iconHash.flatMap { hash in
-                hash.count == 32 && hash.allSatisfy(\.isHexDigit)
-                    ? Self.iconURL(id: entry.id, hash: hash) : nil
-            }
+            let match = Match(id: entry.id, title: entry.name, image: entry.iconURL)
             for exe in entry.executables ?? [] where exe.os == "win32" {
                 let path = exe.name.replacingOccurrences(of: "\\", with: "/")
                 guard let file = path.split(separator: "/").last?.lowercased() else { continue }
                 if exe.isLauncher == true {
                     launchers.insert(file)
-                    executables.removeValue(forKey: file)
-                    continue
+                } else {
+                    register(.executable(file), match)
                 }
-                guard !launchers.contains(file), !ambiguousFiles.contains(file) else { continue }
-                if let previous = executables[file], previous.id != entry.id {
-                    executables.removeValue(forKey: file)
-                    ambiguousFiles.insert(file)
-                    continue
-                }
-                executables[file] = Match(id: entry.id, title: entry.name, image: image)
             }
-            guard let url = image else { continue }
+            guard match.image != nil else { continue }
             for sku in entry.thirdPartySkus ?? [] where sku.distributor == "steam" {
-                register(.steam(sku.id), url)
+                register(.steam(sku.id), match)
             }
             let name = Self.normalize(entry.name)
-            if !name.isEmpty { register(.name(name), url) }
+            if !name.isEmpty { register(.name(name), match) }
             for alias in entry.aliases ?? [] {
                 let key = Self.normalize(alias)
-                if !key.isEmpty { register(.alias(key), url) }
+                if !key.isEmpty { register(.alias(key), match) }
             }
         }
-        guard !icons.isEmpty || !executables.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        for file in launchers { matches.removeValue(forKey: .executable(file)) }
+        guard !matches.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        self.matches = matches
+        self.launchers = launchers
     }
 
     private static func normalize(_ title: String) -> String {
         title.lowercased().filter { $0.isLetter || $0.isNumber }
     }
 
-    private mutating func register(_ key: Key, _ url: String) {
-        guard !ambiguous.contains(key) else { return }
-        if let existing = icons[key], existing != url {
-            icons.removeValue(forKey: key)
-            ambiguous.insert(key)
-        } else {
-            icons[key] = url
-        }
-    }
-
-    func isLauncher(_ executable: String) -> Bool {
-        launchers.contains(executable.lowercased())
-    }
-
-    func title(for executable: String) -> String? {
-        executables[executable.lowercased()]?.title
+    func lookup(executable: String) -> (isLauncher: Bool, title: String?) {
+        let file = executable.lowercased()
+        return (launchers.contains(file), matches[.executable(file)]?.title)
     }
 
     func image(for game: DetectedGame) -> String? {
-        if let id = game.steamID, let icon = icons[.steam(id)] { return icon }
+        if let id = game.steamID, let icon = matches[.steam(id)]?.image { return icon }
         for title in [game.originalTitle, game.title] {
             let name = Self.normalize(title)
-            if let icon = icons[.name(name)] ?? icons[.alias(name)] { return icon }
+            if let icon = matches[.name(name)]?.image ?? matches[.alias(name)]?.image { return icon }
         }
-        return executables[game.executable.lowercased()]?.image
+        return matches[.executable(game.executable.lowercased())]?.image
     }
 
     static let lifetime: TimeInterval = 7 * 24 * 60 * 60

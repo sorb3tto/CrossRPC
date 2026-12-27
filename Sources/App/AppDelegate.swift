@@ -22,10 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installStatusMenu()
         settings.onChange = { [weak self] in self?.refresh() }
 
-        refresh()
+        let preferences = Preferences()
+        refresh(preferences)
         Timer.scheduledTimer(
-            timeInterval: 4, target: self, selector: #selector(timerFired(_:)), userInfo: nil, repeats: true)
-        if Preferences().applicationID.isEmpty { showSettings() }
+            timeInterval: 4, target: self, selector: #selector(timerFired(_:)), userInfo: nil,
+            repeats: true)
+        if preferences.applicationID.isEmpty { showSettings() }
     }
 
     private func addAppCommands(to menu: NSMenu) {
@@ -34,7 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsItem.target = self
         menu.addItem(.separator())
         menu.addItem(
-            withTitle: "Quit CrossRPC", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            withTitle: "Quit CrossRPC", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"
+        )
     }
 
     private func installStatusMenu() {
@@ -66,7 +69,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
         }
         let window = NSMenu(title: "Window")
-        window.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        window.addItem(
+            withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         for menu in [application, edit, window] {
             let item = NSMenuItem()
             item.submenu = menu
@@ -88,22 +92,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refresh()
     }
 
-    private func refresh() {
-        let preferences = Preferences()
+    private func refresh(_ preferences: Preferences = Preferences()) {
         pauseItem.title = preferences.isPaused ? "Resume Sharing" : "Pause Sharing"
         if !preferences.canShare { statusItem.button?.image = ControllerIcon.idle }
 
-        let alreadyRunning = pendingRefresh != nil
+        if pendingRefresh == nil {
+            Task { await processRefreshes() }
+        }
         pendingRefresh = preferences
-        guard !alreadyRunning else { return }
+    }
 
-        Task {
-            while let next = pendingRefresh {
-                let result = await monitor.tick(next)
-                guard pendingRefresh == next else { continue }
-                pendingRefresh = nil
-                display(result, preferences: next)
-            }
+    private func processRefreshes() async {
+        while let next = pendingRefresh {
+            let result = await monitor.tick(next)
+            guard pendingRefresh == next else { continue }
+            pendingRefresh = nil
+            display(result, preferences: next)
         }
     }
 

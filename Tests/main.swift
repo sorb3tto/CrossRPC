@@ -14,7 +14,11 @@ func testPreferences() throws {
 
     let id = "123456789012345678"
     precondition(!Preferences(defaults: defaults).canShare)
-    let visible = GameRule(executable: "Demo.EXE", title: "A = B")
+    let longDetails = String(repeating: "a", count: 140)
+    try Preferences.save(
+        applicationID: id, rules: [], details: "  " + longDetails, defaults: defaults)
+    precondition(Preferences(defaults: defaults).details.count == 128)
+    let visible = GameRule(executable: " Demo.EXE ", title: "A = B")
     let hidden = GameRule(executable: "hide.exe", hidden: true)
     try Preferences.save(
         applicationID: id, rules: [visible, hidden], details: " Custom ", defaults: defaults)
@@ -95,7 +99,8 @@ func testBottleScan() throws {
     for directory in [steam, drives, apps] {
         try files.createDirectory(at: directory, withIntermediateDirectories: true)
     }
-    try files.createSymbolicLink(at: drives.appendingPathComponent("d:"), withDestinationURL: external)
+    try files.createSymbolicLink(
+        at: drives.appendingPathComponent("d:"), withDestinationURL: external)
     try #""SteamPath"="C:\\Custom Store""#.write(
         to: bottle.appendingPathComponent("user.reg"), atomically: true, encoding: .utf8)
     try #""path" "D:\\My Library""#.write(
@@ -109,7 +114,8 @@ func testBottleScan() throws {
     try plist.write(to: shortcut.appendingPathComponent("Info.plist"))
     var games = Games()
     games.steam.refresh(roots: [root])
-    precondition(games.detect(shortcut.path + "/MacOS/Menu Helper", custom: [:])?.title == "Test Game")
+    precondition(
+        games.detect(shortcut.path + "/MacOS/Menu Helper", custom: [:])?.title == "Test Game")
     precondition(games.steam.titles["externalgame"] == "External Game")
     precondition(games.steam.titles["mygame"] == "Test Game")
     precondition(games.steam.image(for: "Test Game")?.hasSuffix("/123/logo.png") == true)
@@ -121,10 +127,13 @@ func testIconCatalog() throws {
     let fixture = """
         [
           {"id":"101","name":"First Game","icon_hash":"11111111111111111111111111111111",
-           "aliases":["First!"],"third_party_skus":[{"distributor":"steam","id":"123"}],
+           "aliases":["First!", "Shared"],"third_party_skus":[{"distributor":"steam","id":"123"}],
            "executables":[{"os":"win32","name":"bin/game.exe"},{"os":"win32","name":"first.exe"}]},
-          {"id":"102","name":"Second","icon_hash":"22222222222222222222222222222222",
-           "executables":[{"os":"win32","name":"game.exe"},{"os":"win32","name":"start.exe","is_launcher":true}]}
+          {"id":"102","name":"Second","aliases":["Shared"],"icon_hash":"22222222222222222222222222222222",
+           "executables":[{"os":"win32","name":"game.exe"},{"os":"win32","name":"start.exe","is_launcher":true}]},
+          {"id":"103","name":"Third","aliases":["Shared"],"icon_hash":"33333333333333333333333333333333",
+           "executables":[{"os":"win32","name":"game.exe"},{"os":"win32","name":"start.exe"}]},
+          {"id":"104","name":"No Icon","executables":[{"os":"win32","name":"plain.exe"}]}
         ]
         """
     let catalog = try IconCatalog(data: Data(fixture.utf8))
@@ -133,6 +142,9 @@ func testIconCatalog() throws {
             for: DetectedGame(title: name, originalTitle: name, executable: executable, steamID: nil))
     }
     precondition(lookup("First-Game")?.contains("/101/") == true)
+    precondition(lookup("Shared") == nil)
+    precondition(catalog.lookup(executable: "PLAIN.EXE").title == "No Icon")
+    precondition(lookup("No Icon", "plain.exe") == nil)
     precondition(lookup("FIRST") == lookup("First Game"))
     precondition(lookup("Unknown", "FIRST.EXE") == lookup("First Game"))
     precondition(lookup("Unknown", "game.exe") == nil)
@@ -144,8 +156,10 @@ func testIconCatalog() throws {
     precondition(games.detect(#"D:\Custom\game.exe"#, custom: [:]) == nil)
     precondition(games.detect(#"C:\Games\start.exe"#, custom: [:]) == nil)
     precondition(games.detect(#"D:\Custom\start.exe"#, custom: [:]) == nil)
-    games.steam.addManifest("\"appid\" \"123\"\n\"name\" \"Localized Title\"\n\"installdir\" \"GameDir\"")
-    let game = games.detect(#"C:\Steam\steamapps\common\GameDir\game.exe"#, custom: ["game": "Second"])
+    games.steam.addManifest(
+        "\"appid\" \"123\"\n\"name\" \"Localized Title\"\n\"installdir\" \"GameDir\"")
+    let game = games.detect(
+        #"C:\Steam\steamapps\common\GameDir\game.exe"#, custom: ["game": "Second"])
     precondition(game?.title == "Second")
     precondition(game.flatMap { catalog.image(for: $0) } == lookup("First Game"))
 }
@@ -167,22 +181,26 @@ precondition(
     games.detect(#"C:\Steam\steamapps\common\TestDir\bin\Play.exe"#, custom: [:])?.title == "Test Game")
 precondition(games.detect(#"C:\Games\steamwebhelper.exe"#, custom: [:]) == nil)
 precondition(games.detect(#"C:\Games\eldenring.exe"#, custom: ["eldenring": ""]) == nil)
-precondition(games.detect(#"C:\Games\other.exe"#, custom: ["other": "Another Game"])?.title == "Another Game")
 precondition(
-    games.detect("/Users/u/Applications/CrossOver/TestDir.app/Contents/MacOS/Menu Helper", custom: [:])?
+    games.detect(#"C:\Games\other.exe"#, custom: ["other": "Another Game"])?.title == "Another Game")
+precondition(
+    games.detect(
+        "/Users/u/Applications/CrossOver/TestDir.app/Contents/MacOS/Menu Helper", custom: [:])?
         .title
         == "Test Game")
 games.steam.addManifest("\"appid\" \"123\"\n\"name\" \"New Game\"\n\"installdir\" \"New\"")
 precondition(games.steam.image(for: "New Game")?.hasSuffix("/123/logo.png") == true)
 precondition(games.steam.image(for: "ELDEN RING") == nil)
 precondition(games.detect(#"C:\Games\eldenring.exe"#, custom: [:])?.title == "eldenring")
-precondition(games.detect(#"C:\Steam\steamapps\common\Folder\cs2.exe"#, custom: [:])?.title == "Folder")
+precondition(
+    games.detect(#"C:\Steam\steamapps\common\Folder\cs2.exe"#, custom: [:])?.title == "Folder")
 let renamed = games.detect(
     "/Applications/CrossOver/TestDir.app/Contents/MacOS/Menu Helper", custom: ["testdir": "Custom"])
 precondition(renamed?.title == "Custom" && renamed?.originalTitle == "Test Game")
 precondition(renamed?.executable == "TestDir.exe")
 precondition(games.detect(#"C:\Windows\cmd.exe"#, custom: ["cmd": "Ignore"]) == nil)
-precondition(games.detect(#"C:\Games\Test_Game-Win64-Shipping.exe"#, custom: [:])?.title == "Test Game")
+precondition(
+    games.detect(#"C:\Games\Test_Game-Win64-Shipping.exe"#, custom: [:])?.title == "Test Game")
 
 func testWineLoaderAliases() throws {
     let files = FileManager.default

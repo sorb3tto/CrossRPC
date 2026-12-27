@@ -29,7 +29,7 @@ private struct Presence: Equatable {
     let image: String?
 
     var payload: [String: Any] {
-        let name = String(title.prefix(128))
+        let name = String(title.prefix(Discord.activityTextLimit))
         var card: [String: Any] = [
             "type": 0, "name": name,
             "timestamps": ["start": since], "status_display_type": 0,
@@ -43,6 +43,8 @@ private struct Presence: Equatable {
 }
 
 final class Discord {
+    static let activityTextLimit = 128
+
     private var fd: Int32 = -1
     private var currentID = ""
     private var published: Presence?

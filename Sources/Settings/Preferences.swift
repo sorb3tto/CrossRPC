@@ -14,6 +14,14 @@ struct GameRule: Identifiable, Equatable {
     var hidden = false
     var iconURL = ""
 
+    func validatedExecutable(row: Int) throws -> String {
+        let key = executable.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard key.hasSuffix(".exe"), key.count > 4, !key.contains("/"), !key.contains("\\") else {
+            throw Preferences.ValidationError.invalidExecutable(row)
+        }
+        return key
+    }
+
     func validatedIcon(row: Int) throws -> String? {
         let value = iconURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return nil }
@@ -94,20 +102,18 @@ struct Preferences: Sendable, Equatable {
         var seen = Set<String>()
         var names: [String: String] = [:]
         for (index, rule) in rules.enumerated() {
-            let key = rule.executable.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let row = index + 1
+            let key = try rule.validatedExecutable(row: row)
+            guard seen.insert(key).inserted else { throw ValidationError.duplicate(row) }
+            icons[key] = try rule.validatedIcon(row: row)
             let title = rule.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard key.hasSuffix(".exe"), key.count > 4, !key.contains("/"), !key.contains("\\") else {
-                throw ValidationError.invalidExecutable(index + 1)
-            }
-            guard seen.insert(key).inserted else { throw ValidationError.duplicate(index + 1) }
-            icons[key] = try rule.validatedIcon(row: index + 1)
             if rule.hidden || !title.isEmpty {
                 names[String(key.dropLast(4))] = rule.hidden ? "" : title
             }
         }
 
-        defaults.set(
-            String(details.trimmingCharacters(in: .whitespacesAndNewlines).prefix(128)), forKey: "details")
+        let trimmed = details.trimmingCharacters(in: .whitespacesAndNewlines)
+        defaults.set(String(trimmed.prefix(Discord.activityTextLimit)), forKey: "details")
         defaults.set(icons, forKey: "gameIcons")
         defaults.set(id, forKey: "id")
         defaults.set(names, forKey: "games")
