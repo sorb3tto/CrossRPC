@@ -5,7 +5,6 @@
 //  Created by cranci on 24/12/2026.
 //
 
-import AppKit
 import SwiftUI
 
 @MainActor

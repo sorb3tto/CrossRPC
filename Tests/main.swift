@@ -213,13 +213,9 @@ precondition(filtered?.title == "First Game")
 let hidden = games.activeGame(in: processes, custom: ["second_game": ""]) { _ in true }
 precondition(hidden?.title == "First Game")
 
-if CommandLine.arguments.count == 1 {
-    games.refresh()
-    print(
-        "Steam manifests:", games.steam.titles.count, "Running:",
-        try games.activeGame(custom: [:])?.title ?? "None")
-} else {
-    let rpc = Discord { Int32(CommandLine.arguments[1])! }
+if let argument = CommandLine.arguments.dropFirst().first {
+    guard let fd = Int32(argument) else { fatalError("Expected a socket file descriptor") }
+    let rpc = Discord { fd }
     for title in ["New Game", "New Game", "Test Game", "Unknown", nil] {
         try rpc.update(
             id: "123456789012345678", game: title, since: 123,

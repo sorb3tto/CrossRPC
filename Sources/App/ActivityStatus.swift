@@ -5,8 +5,6 @@
 //  Created by cranci on 26/12/2026.
 //
 
-import Foundation
-
 struct ActivityStatus: Sendable {
     enum State: Equatable {
         case checking
