@@ -11,7 +11,7 @@ import AppKit
 enum ControllerIcon {
     static let symbol = "gamecontroller.fill"
     static let active = render(color: .systemOrange)
-    static let idle = render(color: .white)
+    static let idle = NSImage(systemSymbolName: symbol, accessibilityDescription: "CrossRPC")
 
     private static func render(color: NSColor) -> NSImage? {
         guard let controller = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)

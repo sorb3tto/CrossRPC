@@ -34,7 +34,10 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                activitySection
+                Section {
+                    activitySection
+                        .frame(height: 52)
+                }
                 discordSection
                 gameSection
             }
@@ -67,27 +70,28 @@ struct SettingsView: View {
     }
 
     private var activitySection: some View {
-        Section {
-            HStack(spacing: 12) {
-                Image(systemName: ControllerIcon.symbol)
-                    .resizable().scaledToFit()
-                    .foregroundStyle(
-                        activity.status.isSharing && activity.sharingEnabled
-                            ? Color(nsColor: .systemOrange) : .white
-                    )
-                    .shadow(color: .black.opacity(0.35), radius: 1)
-                    .frame(width: 44, height: 44)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(activity.status.title).font(.headline).lineLimit(1).truncationMode(.middle)
-                    Text(activity.status.detail).foregroundStyle(.secondary).font(.callout)
-                }
-                Spacer()
-                Toggle("Share activity", isOn: sharing)
-                    .toggleStyle(.switch)
-                    .fixedSize()
-                    .help("Pause or resume sharing")
-            }.padding(.vertical, 4).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 12) {
+            Image(systemName: ControllerIcon.symbol)
+                .resizable().scaledToFit()
+                .foregroundStyle(
+                    activity.status.isSharing && activity.sharingEnabled
+                        ? Color(nsColor: .systemOrange) : .primary
+                )
+                .frame(width: 44, height: 44)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(activity.status.title).font(.headline).lineLimit(1).truncationMode(.middle)
+                Text(activity.status.detail)
+                    .foregroundStyle(.secondary).font(.callout)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Text("Share activity").fixedSize().accessibilityHidden(true)
+            Toggle("Share activity", isOn: sharing)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .fixedSize()
+                .help("Pause or resume sharing")
         }
     }
 

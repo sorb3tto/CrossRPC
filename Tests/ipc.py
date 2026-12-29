@@ -2,6 +2,7 @@ import json
 import socket
 import struct
 import subprocess
+import tempfile
 
 HEADER = struct.Struct("<II")
 
@@ -35,11 +36,12 @@ def check_activity(client, title, since=123, artwork=None, details="CrossOver"):
     send(client, 1, {"nonce": body["nonce"]})
 
 
-client, peer = socket.socketpair()
-with client, peer:
-    fd = peer.fileno()
-    with subprocess.Popen(["build/tests", str(fd)], pass_fds=(fd,)) as proc:
-        peer.close()
+with tempfile.TemporaryDirectory(dir="/tmp") as directory, socket.socket(socket.AF_UNIX) as server:
+    path = directory + "/discord-ipc-3"
+    server.bind(path)
+    server.listen()
+    server.settimeout(10)
+    with subprocess.Popen(["build/tests", path]) as proc, server.accept()[0] as client:
         client.settimeout(5)
         assert receive(client) == (0, {"v": 1, "client_id": "123456789012345678"})
         send(client, 3, {"ping": True})

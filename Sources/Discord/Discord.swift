@@ -84,7 +84,11 @@ final class Discord {
     }()
 
     private static func connectToDiscord() throws -> Int32 {
-        for path in defaultPaths {
+        try connectToDiscord(paths: defaultPaths)
+    }
+
+    static func connectToDiscord(paths: [String]) throws -> Int32 {
+        for path in paths {
             var addr = sockaddr_un()
             addr.sun_family = sa_family_t(AF_UNIX)
             addr.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
@@ -103,7 +107,9 @@ final class Discord {
                     connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
                 }
             }
-            if result == 0 { return fd }
+            var uid: uid_t = 0
+            var gid: gid_t = 0
+            if result == 0, getpeereid(fd, &uid, &gid) == 0, uid == geteuid() { return fd }
             close(fd)
         }
         throw RPCError("Waiting for Discord desktop")

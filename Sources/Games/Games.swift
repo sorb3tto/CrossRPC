@@ -19,14 +19,43 @@ struct Games {
     var catalog: IconCatalog?
     var steam = SteamLibrary()
 
-    mutating func refresh() {
-        let support = URL.applicationSupportDirectory
-        var roots = [support.appendingPathComponent("CrossOver/Bottles")]
-        let crossOver = UserDefaults.standard.persistentDomain(forName: Self.bundleID)
-        if let configured = crossOver?["BottleDir"] as? String, !configured.isEmpty {
-            roots.append(URL(fileURLWithPath: (configured as NSString).expandingTildeInPath))
+    mutating func refresh(
+        support: URL = URL.applicationSupportDirectory.appendingPathComponent("CrossOver"),
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        bottleDir: String? = UserDefaults.standard.persistentDomain(forName: Games.bundleID)?["BottleDir"] as? String
+    ) {
+        var roots = [support.appendingPathComponent("Bottles")]
+        if let bottleDir, let url = Self.bottleRoot(bottleDir) {
+            roots.append(url)
+        }
+
+        let config = support.appendingPathComponent("CrossOver.conf")
+        let path = environment["CX_BOTTLE_PATH"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? Self.bottlePath(in: config)
+        for directory in path.split(separator: ":") {
+            if let url = Self.bottleRoot(String(directory)) { roots.append(url) }
         }
         steam.refresh(roots: roots)
+    }
+
+    private static func bottleRoot(_ path: String) -> URL? {
+        let expanded = (path as NSString).expandingTildeInPath
+        guard expanded.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: expanded, isDirectory: true)
+    }
+
+    private static func bottlePath(in file: URL) -> String {
+        guard let config = try? String(contentsOf: file, encoding: .utf8) else { return "" }
+        var inCrossOver = false
+        for line in config.split(whereSeparator: \.isNewline) {
+            let text = line.trimmingCharacters(in: .whitespaces)
+            if text.hasPrefix("[") {
+                inCrossOver = text.lowercased() == "[crossover]"
+            } else if inCrossOver, let match = text.firstMatch(of: /(?i)^"BottlePath"\s*=\s*"([^"]*)"/) {
+                return String(match.1)
+            }
+        }
+        return ""
     }
 
     func detect(_ command: String, custom: [String: String]) -> DetectedGame? {
@@ -91,7 +120,7 @@ struct Games {
         let ps = Process()
         let output = Pipe()
         ps.executableURL = URL(fileURLWithPath: "/bin/ps")
-        ps.arguments = ["-ww", "-U", NSUserName(), "-o", "pid=,comm="]
+        ps.arguments = ["-ww", "-U", String(getuid()), "-o", "pid=,comm="]
         ps.standardOutput = output
         try ps.run()
         let data = output.fileHandleForReading.readDataToEndOfFile()

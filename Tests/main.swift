@@ -80,7 +80,9 @@ func testPreferences() throws {
 func testBottleScan() throws {
     let files = FileManager.default
     let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    let library = root.appendingPathComponent("Games/drive_c/Program Files (x86)/Steam/steamapps")
+    let support = root.appendingPathComponent("Library/Application Support/CrossOver")
+    let moved = root.appendingPathComponent("Game Test")
+    let library = support.appendingPathComponent("Bottles/Games/drive_c/Program Files (x86)/Steam/steamapps")
     try files.createDirectory(at: library, withIntermediateDirectories: true)
     defer { try? files.removeItem(at: root) }
 
@@ -91,7 +93,7 @@ func testBottleScan() throws {
         """
     try manifest.write(
         to: library.appendingPathComponent("appmanifest_123.acf"), atomically: true, encoding: .utf8)
-    let bottle = root.appendingPathComponent("Custom")
+    let bottle = moved.appendingPathComponent("Custom")
     let steam = bottle.appendingPathComponent("drive_c/Custom Store/steamapps")
     let drives = bottle.appendingPathComponent("dosdevices")
     let external = root.appendingPathComponent("External")
@@ -113,7 +115,25 @@ func testBottleScan() throws {
         fromPropertyList: ["CXHelperAppBottleName": "Custom"], format: .xml, options: 0)
     try plist.write(to: shortcut.appendingPathComponent("Info.plist"))
     var games = Games()
-    games.steam.refresh(roots: [root])
+    let config = support.appendingPathComponent("CrossOver.conf")
+    try """
+        [Other]
+        "BottlePath" = "\(moved.path)"
+        [CrossOver]
+        ;; "BottlePath" = "\(moved.path)"
+        """.write(to: config, atomically: true, encoding: .utf8)
+    games.refresh(support: support, environment: [:], bottleDir: nil)
+    precondition(games.steam.titles == ["mygame": "Test Game"])
+    games.refresh(support: support, environment: [:], bottleDir: moved.path)
+    precondition(games.steam.titles["externalgame"] == "External Game")
+    let paths = "\(root.path)/Missing::\(moved.path)"
+    games.refresh(support: support, environment: ["CX_BOTTLE_PATH": paths], bottleDir: nil)
+    precondition(games.steam.titles["externalgame"] == "External Game")
+    try """
+        [CrossOver]
+        "BottlePath" = "\(paths)"
+        """.write(to: config, atomically: true, encoding: .utf8)
+    games.refresh(support: support, environment: [:], bottleDir: nil)
     precondition(
         games.detect(shortcut.path + "/MacOS/Menu Helper", custom: [:])?.title == "Test Game")
     precondition(games.steam.titles["externalgame"] == "External Game")
@@ -232,8 +252,9 @@ let hidden = games.activeGame(in: processes, custom: ["second_game": ""]) { _ in
 precondition(hidden?.title == "First Game")
 
 if let argument = CommandLine.arguments.dropFirst().first {
-    guard let fd = Int32(argument) else { fatalError("Expected a socket file descriptor") }
-    let rpc = Discord { fd }
+    let rpc = Discord {
+        try Discord.connectToDiscord(paths: [argument + "-missing", argument])
+    }
     for title in ["New Game", "New Game", "Test Game", "Unknown", nil] {
         try rpc.update(
             id: "123456789012345678", game: title, since: 123,
